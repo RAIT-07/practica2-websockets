@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Chat WebSocket</title>
+    <style>
+      body { font-family: Arial, sans-serif; max-width: 700px; margin: 20px auto; }
+      #log { border: 1px solid #ccc; padding: 10px; height: 300px; overflow: auto; }
+      input, button { padding: 8px; }
+      .row { display: flex; gap: 8px; margin-top: 10px; }
+      #name { width: 160px; }
+      #msg { flex: 1; }
+    </style>
+  </head>
+  <body>
+    <h2>Chat WebSocket</h2>
+    <div id="log"></div>
+
+    <div class="row">
+      <input id="name" placeholder="Tu nombre" />
+      <input id="msg" placeholder="Escribe un mensaje" />
+      <button id="send">Enviar</button>
+    </div>
+
+    <script>
+      const log = document.getElementById("log");
+      const nameInput = document.getElementById("name");
+      const msgInput = document.getElementById("msg");
+      const sendBtn = document.getElementById("send");
+
+      const ws = new WebSocket("ws://localhost:3000");
+
+      function addLine(text) {
+        const p = document.createElement("div");
+        p.textContent = text;
+        log.appendChild(p);
+        log.scrollTop = log.scrollHeight;
+      }
+
+      ws.onopen = () => addLine("✅ Conectado al servidor");
+      ws.onclose = () => addLine("❌ Desconectado");
+      ws.onerror = () => addLine("⚠️ Error de conexión");
+
+      ws.onmessage = (ev) => {
+        try {
+          const data = JSON.parse(ev.data);
+          if (data.type === "chat") addLine(`[${data.time}] ${data.name}: ${data.message}`);
+          else if (data.type === "system") addLine(`(Sistema) ${data.message}`);
+          else if (data.type === "error") addLine(`(Error) ${data.message}`);
+        } catch {
+          addLine(ev.data);
+        }
+      };
+
+      function send() {
+        const name = nameInput.value.trim();
+        const message = msgInput.value.trim();
+        if (!name || !message) return;
+
+        ws.send(JSON.stringify({ name, message }));
+        msgInput.value = "";
+        msgInput.focus();
+      }
+
+      sendBtn.addEventListener("click", send);
+      msgInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") send();
+      });
+    </script>
+  </body>
+</html>
